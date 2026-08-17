@@ -1,0 +1,24 @@
+{
+  "processed": {
+    "important-mail": ["legacy-outlook-entry-id-1", "legacy-outlook-entry-id-2"]
+  },
+  "pending": [
+    {
+      "id": "legacy-pending-1",
+      "status": "pending",
+      "ruleId": "important-mail",
+      "entryId": "legacy-outlook-entry-id-3",
+      "sessionId": "ses_example",
+      "draftBody": "这是一封待人工审批的草稿。",
+      "createdAt": "2026-08-17T00:00:00.000Z"
+    },
+    {
+      "id": "legacy-sending-1",
+      "status": "sending",
+      "ruleId": "important-mail",
+      "entryId": "legacy-outlook-entry-id-4",
+      "draftBody": "迁移后会进入 send_unknown，绝不会自动重发。"
+    }
+  ],
+  "lastScanAt": "2026-08-17T00:00:00.000Z"
+}

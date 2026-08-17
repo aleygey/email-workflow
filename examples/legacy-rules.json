@@ -1,0 +1,3 @@
+{
+  "rulesJson": "[{\"id\":\"important-mail\",\"name\":\"重要邮件审阅\",\"enabled\":true,\"folder\":\"收件箱\\\\重要\",\"fromContains\":\"example.com\",\"subjectContains\":\"故障\",\"unreadOnly\":true,\"action\":\"ai-review-reply\",\"prompt\":\"主题：{subject}\\n发件人：{from}\\n时间：{received}\\n\\n{body}\",\"includeSubject\":true,\"includeFrom\":true,\"includeReceived\":true,\"includeBody\":true,\"includeAttachments\":false,\"maxPerScan\":3}]"
+}

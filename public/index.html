@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Mailflow · 邮件工作流</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">M</span>
+          <div><strong>Mailflow</strong><small>Outlook × OpenCode</small></div>
+        </div>
+        <nav id="nav">
+          <button data-view="overview" class="active">总览</button>
+          <button data-view="runs">运行记录</button>
+          <button data-view="rules">自动规则</button>
+          <button data-view="approvals">待审批</button>
+          <button data-view="manual">手动触发</button>
+          <button data-view="settings">连接设置</button>
+        </nav>
+        <div class="sidebar-foot">
+          <span id="live-dot" class="dot"></span>
+          <span id="live-label">正在连接</span>
+        </div>
+      </aside>
+
+      <main>
+        <header>
+          <div>
+            <p class="eyebrow">邮件触发 OpenCode 会话</p>
+            <h1 id="page-title">工作流总览</h1>
+          </div>
+          <div class="connections" id="connections">
+            <span data-service="core">Core</span>
+            <span data-service="outlook">Outlook</span>
+            <span data-service="opencode">OpenCode</span>
+          </div>
+        </header>
+
+        <div id="notice" class="notice hidden" role="status"></div>
+
+        <section id="view-overview" class="view active">
+          <div class="metrics">
+            <article><small>等待处理</small><strong id="metric-queued">—</strong></article>
+            <article><small>正在运行</small><strong id="metric-running">—</strong></article>
+            <article><small>待你审批</small><strong id="metric-approvals">—</strong></article>
+            <article><small>今日完成</small><strong id="metric-completed">—</strong></article>
+          </div>
+          <div class="grid two">
+            <article class="panel">
+              <div class="panel-head"><h2>最近运行</h2><button data-jump="runs">查看全部</button></div>
+              <div id="recent-runs" class="empty">正在载入…</div>
+            </article>
+            <article class="panel">
+              <div class="panel-head"><h2>需要处理</h2><button data-jump="approvals">审批中心</button></div>
+              <div id="recent-approvals" class="empty">正在载入…</div>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-runs" class="view">
+          <article class="panel">
+            <div class="panel-head">
+              <h2>运行记录</h2>
+              <button id="refresh-runs">刷新</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>邮件 / 任务</th><th>规则</th><th>状态</th><th>OpenCode Session</th><th>时间</th><th></th></tr></thead>
+                <tbody id="runs-body"><tr><td colspan="6">正在载入…</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <section id="view-rules" class="view">
+          <div class="grid rules-grid">
+            <article class="panel">
+              <div class="panel-head"><h2>规则列表</h2><button id="refresh-rules">刷新</button></div>
+              <div id="rules-list" class="empty">正在载入…</div>
+            </article>
+            <article class="panel">
+              <h2>新建规则</h2>
+              <form id="rule-form" class="form">
+                <label>规则名<input name="name" required placeholder="例如：Bugzilla 新 Bug" /></label>
+                <div class="form-row">
+                  <label>发件人包含<input name="fromContains" placeholder="bugzilla@example.com" /></label>
+                  <label>主题包含<input name="subjectContains" placeholder="[Bug" /></label>
+                </div>
+                <label>主题正则<input name="subjectRegex" placeholder="^\[Bug \d+\]" /></label>
+                <label>Outlook 文件夹<input name="folder" placeholder="收件箱\Bugzilla" /></label>
+                <label>动作
+                  <select name="action">
+                    <option value="trigger-session">创建 OpenCode 会话</option>
+                    <option value="ai-review-reply">生成回复草稿</option>
+                    <option value="notify">只通知</option>
+                  </select>
+                </label>
+                <label>Workspace<input name="workspace" placeholder="D:\work\product" /></label>
+                <label>给 OpenCode 的 Prompt<textarea name="prompt" rows="5" required placeholder="分析邮件描述的问题，先给修复计划。"></textarea></label>
+                <div class="checks">
+                  <label><input type="checkbox" name="unreadOnly" /> 仅未读</label>
+                  <label><input type="checkbox" name="includeBody" checked /> 包含正文</label>
+                  <label><input type="checkbox" name="includeAttachments" /> 附件元数据</label>
+                </div>
+                <div class="form-actions">
+                  <button type="button" id="preview-rule">预览匹配</button>
+                  <button type="submit" class="primary">保存（默认停用）</button>
+                </div>
+              </form>
+            </article>
+          </div>
+        </section>
+
+        <section id="view-approvals" class="view">
+          <article class="panel">
+            <div class="panel-head"><h2>待审批草稿</h2><button id="refresh-approvals">刷新</button></div>
+            <div id="approvals-list" class="empty">正在载入…</div>
+          </article>
+        </section>
+
+        <section id="view-manual" class="view">
+          <article class="panel narrow">
+            <h2>手动把邮件交给 OpenCode</h2>
+            <p class="muted">在 Outlook 插件中会自动带出当前邮件；这里也可以使用 Mailflow mail ID 手动触发。</p>
+            <form id="manual-form" class="form">
+              <label>Mail ID<input name="mailId" required placeholder="mail_…" /></label>
+              <label>Workspace<input name="workspace" placeholder="D:\work\product" /></label>
+              <label>Prompt<textarea name="prompt" rows="6" required placeholder="分析这封邮件并给出处理计划。"></textarea></label>
+              <label>会话策略
+                <select name="sessionStrategy">
+                  <option value="per-message">每封邮件新建</option>
+                  <option value="per-conversation">同一邮件往来复用</option>
+                </select>
+              </label>
+              <button type="submit" class="primary">开始处理</button>
+            </form>
+          </article>
+        </section>
+
+        <section id="view-settings" class="view">
+          <div class="grid two">
+            <article class="panel">
+              <h2>API 访问</h2>
+              <form id="token-form" class="form">
+                <label>Mailflow API Token<input name="token" type="password" autocomplete="off" /></label>
+                <button type="submit" class="primary">保存到本浏览器</button>
+              </form>
+            </article>
+            <article class="panel">
+              <h2>连接诊断</h2>
+              <div id="diagnostics" class="diagnostics">正在检测…</div>
+              <button id="test-connections">重新检测</button>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

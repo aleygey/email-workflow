@@ -1,0 +1,68 @@
+{
+  "name": "@aleygey/email-workflow",
+  "version": "0.1.0",
+  "description": "Durable Outlook Classic to OpenCode email workflow service with MCP tools and legacy win-console compatibility.",
+  "type": "module",
+  "private": false,
+  "license": "MIT",
+  "main": "dist/src/index.js",
+  "types": "dist/src/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/src/index.d.ts",
+      "import": "./dist/src/index.js"
+    }
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/aleygey/email-workflow.git"
+  },
+  "homepage": "https://github.com/aleygey/email-workflow#readme",
+  "bugs": "https://github.com/aleygey/email-workflow/issues",
+  "keywords": [
+    "outlook",
+    "opencode",
+    "mcp",
+    "email",
+    "workflow"
+  ],
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "bin": {
+    "mailflow": "dist/src/cli.js",
+    "mailflow-mcp": "dist/src/mcp/cli.js",
+    "mailflow-migrate-win-console": "dist/src/legacy/cli.js"
+  },
+  "files": [
+    "dist/src",
+    "migrations",
+    "public",
+    "docs",
+    "examples",
+    "scripts",
+    "config.example.json",
+    ".env.example",
+    "README.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "node scripts/clean.mjs",
+    "dev": "node --watch --experimental-strip-types src/cli.ts serve",
+    "start": "node dist/src/cli.js serve",
+    "mcp": "node dist/src/mcp/cli.js",
+    "migrate:legacy": "node dist/src/legacy/cli.js",
+    "test": "npm run build && node scripts/run-tests.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "check": "npm run typecheck && npm test && npm run test:package",
+    "test:package": "node scripts/smoke-package.mjs",
+    "pack:release": "node scripts/package-release.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.3.0",
+    "typescript": "^5.9.2"
+  }
+}

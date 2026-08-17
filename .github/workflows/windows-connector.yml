@@ -1,0 +1,82 @@
+name: Windows Outlook connector
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "connector/**"
+      - "test/connector/**"
+      - ".github/workflows/windows-connector.yml"
+  pull_request:
+    paths:
+      - "connector/**"
+      - "test/connector/**"
+      - ".github/workflows/windows-connector.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.424
+
+      - name: Restore
+        shell: pwsh
+        run: |
+          dotnet restore connector/Mailflow.OutlookConnector/Mailflow.OutlookConnector.csproj --runtime win-x64 --locked-mode
+          dotnet restore test/connector/Mailflow.OutlookConnector.Tests/Mailflow.OutlookConnector.Tests.csproj --locked-mode
+
+      - name: Test contract and durable stores
+        shell: pwsh
+        run: dotnet test test/connector/Mailflow.OutlookConnector.Tests/Mailflow.OutlookConnector.Tests.csproj --configuration Release --no-restore
+
+      - name: Publish self-contained Windows x64 connector
+        shell: pwsh
+        run: >-
+          dotnet publish connector/Mailflow.OutlookConnector/Mailflow.OutlookConnector.csproj
+          --configuration Release
+          --runtime win-x64
+          --self-contained true
+          --no-restore
+          --output artifacts/publish
+
+      - name: Assemble release package
+        shell: pwsh
+        run: |
+          Copy-Item connector/connector.example.json artifacts/publish/connector.example.json
+          Copy-Item connector/README.md artifacts/publish/README.md
+          Copy-Item connector/PROTOCOL.md artifacts/publish/PROTOCOL.md
+          Copy-Item LICENSE artifacts/publish/LICENSE
+          Copy-Item -Recurse connector/scripts artifacts/publish/scripts
+          $dotnetRoot = Split-Path (Get-Command dotnet).Source
+          $dotnetLicense = Join-Path $dotnetRoot "LICENSE.txt"
+          $dotnetNotices = Join-Path $dotnetRoot "ThirdPartyNotices.txt"
+          if (!(Test-Path $dotnetLicense) -or !(Test-Path $dotnetNotices)) {
+            throw "Pinned .NET SDK license files were not found at $dotnetRoot"
+          }
+          Copy-Item $dotnetLicense artifacts/publish/DOTNET-LICENSE.txt
+          Copy-Item $dotnetNotices artifacts/publish/DOTNET-THIRD-PARTY-NOTICES.txt
+          dotnet --info | Out-File artifacts/publish/DOTNET-BUILD-INFO.txt -Encoding utf8
+          Compress-Archive -Path artifacts/publish/* -DestinationPath artifacts/mailflow-outlook-connector-win-x64.zip -CompressionLevel Optimal
+
+      - name: Upload connector artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: mailflow-outlook-connector-win-x64
+          path: artifacts/mailflow-outlook-connector-win-x64.zip
+          if-no-files-found: error
+          retention-days: 30

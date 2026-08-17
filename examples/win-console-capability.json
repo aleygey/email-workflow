@@ -1,0 +1,10 @@
+{
+  "id": "mailflow-v2",
+  "title": "邮件工作流 v2",
+  "apiBaseUrl": "http://127.0.0.1:8798",
+  "panel": {
+    "url": "http://127.0.0.1:8798/winconsole-panel"
+  },
+  "tools": ["outlook_search", "outlook_read", "outlook_attachments"],
+  "events": ["mailflow:queued", "mailflow:session", "mailflow:sent"]
+}

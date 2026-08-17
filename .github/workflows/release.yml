@@ -1,0 +1,177 @@
+name: GitHub Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing tag to release (must equal v + package.json version)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  prepare:
+    name: Validate release identity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.19.0
+      - id: release
+        name: Match tag, package version and release notes
+        shell: bash
+        env:
+          REQUESTED_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          tag="$REQUESTED_TAG"
+          if [[ ! "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release tag: $tag" >&2
+            exit 1
+          fi
+          version="$(node -p "require('./package.json').version")"
+          if [[ "$tag" != "v${version}" ]]; then
+            echo "Tag $tag does not match package version v${version}" >&2
+            exit 1
+          fi
+          test -f "docs/releases/${tag}.md"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+  runtime:
+    name: Build Node runtime
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: mkdir -p artifacts
+      - run: npm pack --pack-destination artifacts
+      - run: npm run pack:release
+      - name: Create portable runtime archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          release_dir="email-workflow-v${RELEASE_VERSION}"
+          test -d "release/${release_dir}"
+          tar -C release -czf "artifacts/email-workflow-${RELEASE_VERSION}-runtime.tar.gz" "$release_dir"
+          (cd release && zip -qr "../artifacts/email-workflow-${RELEASE_VERSION}-runtime.zip" "$release_dir")
+      - uses: actions/upload-artifact@v7
+        with:
+          name: runtime
+          path: artifacts/*
+          if-no-files-found: error
+
+  outlook-connector:
+    name: Build Outlook Classic connector
+    needs: prepare
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.424
+      - name: Publish self-contained win-x64 connector
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          dotnet restore connector/Mailflow.OutlookConnector/Mailflow.OutlookConnector.csproj --runtime win-x64 --locked-mode
+          dotnet restore test/connector/Mailflow.OutlookConnector.Tests/Mailflow.OutlookConnector.Tests.csproj --locked-mode
+          dotnet test test/connector/Mailflow.OutlookConnector.Tests/Mailflow.OutlookConnector.Tests.csproj `
+            --configuration Release `
+            --no-restore
+          dotnet publish connector/Mailflow.OutlookConnector/Mailflow.OutlookConnector.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            --no-restore `
+            --output artifacts/outlook-connector
+          Copy-Item connector/connector.example.json artifacts/outlook-connector/connector.example.json
+          Copy-Item connector/README.md artifacts/outlook-connector/README.md
+          Copy-Item connector/PROTOCOL.md artifacts/outlook-connector/PROTOCOL.md
+          Copy-Item LICENSE artifacts/outlook-connector/LICENSE
+          Copy-Item -Recurse connector/scripts artifacts/outlook-connector/scripts
+          $dotnetRoot = Split-Path (Get-Command dotnet).Source
+          $dotnetLicense = Join-Path $dotnetRoot "LICENSE.txt"
+          $dotnetNotices = Join-Path $dotnetRoot "ThirdPartyNotices.txt"
+          if (!(Test-Path $dotnetLicense) -or !(Test-Path $dotnetNotices)) {
+            throw "Pinned .NET SDK license files were not found at $dotnetRoot"
+          }
+          Copy-Item $dotnetLicense artifacts/outlook-connector/DOTNET-LICENSE.txt
+          Copy-Item $dotnetNotices artifacts/outlook-connector/DOTNET-THIRD-PARTY-NOTICES.txt
+          dotnet --info | Out-File artifacts/outlook-connector/DOTNET-BUILD-INFO.txt -Encoding utf8
+          Compress-Archive `
+            -Path artifacts/outlook-connector/* `
+            -DestinationPath "artifacts/email-workflow-$env:RELEASE_VERSION-outlook-classic-win-x64.zip" `
+            -CompressionLevel Optimal
+      - uses: actions/upload-artifact@v7
+        with:
+          name: outlook-classic-win-x64
+          path: artifacts/*.zip
+          if-no-files-found: error
+
+  release:
+    name: Publish GitHub Release
+    needs: [prepare, runtime, outlook-connector]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+      RELEASE_VERSION: ${{ needs.prepare.outputs.version }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.prepare.outputs.tag }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          path: release-assets
+          merge-multiple: true
+      - name: Generate checksums
+        shell: bash
+        run: (cd release-assets && sha256sum * > SHA256SUMS)
+      - name: Create or update release
+        shell: bash
+        run: |
+          set -euo pipefail
+          notes="docs/releases/${RELEASE_TAG}.md"
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --verify-tag \
+              --title "Mailflow ${RELEASE_TAG}" \
+              --notes-file "$notes"
+          fi

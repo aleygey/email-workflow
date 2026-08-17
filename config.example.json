@@ -1,0 +1,28 @@
+{
+  "server": {
+    "host": "127.0.0.1",
+    "port": 8798,
+    "dataDir": ".data"
+  },
+  "security": {
+    "apiToken": "replace-with-64-hex-characters-from-mailflow-init",
+    "connectorToken": "replace-with-a-different-64-hex-token-from-mailflow-init"
+  },
+  "opencode": {
+    "baseUrl": "http://127.0.0.1:4096",
+    "username": "opencode",
+    "password": "",
+    "defaultWorkspace": "",
+    "defaultAgent": "mailflow-email",
+    "requireSafeAgent": true,
+    "allowInsecureRemote": false
+  },
+  "worker": {
+    "pollMs": 2000,
+    "maxAttempts": 5
+  },
+  "legacy": {
+    "winConsoleUrl": "",
+    "pluginToken": ""
+  }
+}

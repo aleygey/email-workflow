@@ -1,0 +1,6 @@
+connector/
+test/
+.github/
+.data/
+*.db
+*.log

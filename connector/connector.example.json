@@ -1,0 +1,32 @@
+{
+  "connectorId": "outlook-workstation-01",
+  "coreBaseUrl": "http://127.0.0.1:8798",
+  "connectorToken": "replace-with-the-same-long-random-connector-token-used-by-core",
+  "stateDirectory": "%LOCALAPPDATA%\\Mailflow\\OutlookConnector\\state",
+  "exportDirectory": "%LOCALAPPDATA%\\Mailflow\\OutlookConnector\\exports",
+  "eventBatchSize": 5,
+  "commandBatchSize": 5,
+  "commandLeaseSeconds": 45,
+  "pollIntervalMilliseconds": 2000,
+  "folderPollIntervalMilliseconds": 5000,
+  "heartbeatIntervalSeconds": 30,
+  "httpTimeoutSeconds": 20,
+  "startupOverlapMinutes": 10,
+  "initialLookbackMinutes": 1440,
+  "baselineOnFirstRun": true,
+  "searchScanLimit": 2000,
+  "maxSearchResults": 100,
+  "maxAttachmentBytes": 26214400,
+  "exportRetentionHours": 24,
+  "requireApprovalTokenForSend": true,
+  "folders": [
+    {
+      "path": "Inbox",
+      "storeName": null
+    },
+    {
+      "path": "Inbox\\Mailflow",
+      "storeName": null
+    }
+  ]
+}

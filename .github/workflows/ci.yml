@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "codex/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    name: Core, MCP and migration tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.19.0
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  outlook-connector:
+    name: Outlook Classic connector build
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.424
+      - name: Restore
+        shell: pwsh
+        run: |
+          dotnet restore connector/Mailflow.OutlookConnector/Mailflow.OutlookConnector.csproj --runtime win-x64 --locked-mode
+          dotnet restore test/connector/Mailflow.OutlookConnector.Tests/Mailflow.OutlookConnector.Tests.csproj --locked-mode
+      - name: Test durable connector components
+        run: dotnet test test/connector/Mailflow.OutlookConnector.Tests/Mailflow.OutlookConnector.Tests.csproj --configuration Release --no-restore
+      - name: Build
+        run: dotnet build connector/Mailflow.OutlookConnector/Mailflow.OutlookConnector.csproj --configuration Release --runtime win-x64 --no-restore
